@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>X-O Game Free Play</title>
+    <style>
+      body {
+        font-family: "Comic Sans MS", sans-serif;
+        text-align: center;
+        background: linear-gradient(to bottom right, #a8e6ff, #dcedc8);
+        margin: 0;
+        padding: 0;
+      }
+
+      h1 {
+        margin-top: 20px;
+        color: #333;
+        font-size: 36px;
+        text-shadow: 1px 1px 2px #fff;
+      }
+
+      .controls {
+        margin: 15px 0;
+      }
+
+      .board {
+        display: grid;
+        grid-template-columns: repeat(3, 100px);
+        gap: 12px;
+        margin: 20px auto;
+        width: max-content;
+      }
+
+      .cell {
+        width: 100px;
+        height: 100px;
+        font-size: 40px;
+        font-weight: bold;
+        background-color: #fff8dc;
+        border: 3px solid #4caf50;
+        border-radius: 15px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background-color 0.2s ease, transform 0.1s;
+      }
+
+      .cell:hover {
+        background-color: #ffe0b2;
+        transform: scale(1.05);
+      }
+
+      .cell.selected {
+        background-color: #ffff8d;
+        border-color: #fbc02d;
+      }
+
+      button {
+        padding: 12px 24px;
+        font-size: 18px;
+        margin: 5px;
+        cursor: pointer;
+        background-color: #81d4fa;
+        border: none;
+        border-radius: 10px;
+        color: #fff;
+        font-weight: bold;
+        transition: background-color 0.2s ease;
+      }
+
+      button:hover {
+        background-color: #4fc3f7;
+      }
+
+      #status {
+        font-size: 20px;
+        font-weight: bold;
+        color: #333;
+        margin-bottom: 10px;
+        text-shadow: 1px 1px 1px #fff;
+      }
+      #winner-banner {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(255, 255, 200, 0.95);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        z-index: 999;
+        font-size: 32px;
+        color: #444;
+      }
+
+      #winner-banner.hidden {
+        display: none;
+      }
+
+      #winner-message {
+        font-size: 48px;
+        margin-bottom: 20px;
+        color: #ff5722;
+      }
+
+      #countdown {
+        font-size: 24px;
+        font-weight: bold;
+        color: #4caf50;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>X-O Free Play</h1>
+
+    <div class="controls">
+      <button onclick="setPlayer('X')">I'm X</button>
+      <button onclick="setPlayer('O')">I'm O</button>
+    </div>
+
+    <p id="status">Choose X or O</p>
+
+    <div class="board" id="board"></div>
+
+    <button onclick="resetGame()">Reset Game</button>
+    <div id="winner-banner" class="hidden">
+      <h2 id="winner-message"></h2>
+      <p id="countdown"></p>
+    </div>
+    <script>
+      const board = Array(9).fill(null);
+      let selectedPlayer = null;
+      let placedX = 0;
+      let placedO = 0;
+      let selectedPieceIndex = null;
+      let gameOver = false;
+
+      const boardElement = document.getElementById("board");
+      const statusElement = document.getElementById("status");
+      const winnerBanner = document.getElementById("winner-banner");
+      const winnerMessage = document.getElementById("winner-message");
+      const countdownElement = document.getElementById("countdown");
+
+      // إنشاء الخانات
+      for (let i = 0; i < 9; i++) {
+        const cell = document.createElement("div");
+        cell.classList.add("cell");
+        cell.dataset.index = i;
+        cell.addEventListener("click", handleClick);
+        boardElement.appendChild(cell);
+      }
+
+      function setPlayer(player) {
+        selectedPlayer = player;
+        statusElement.textContent = `You are playing as ${player}`;
+      }
+
+      function handleClick(e) {
+        if (gameOver || !selectedPlayer) return;
+
+        const index = parseInt(e.target.dataset.index);
+        const cell = boardElement.children[index];
+
+        if (board[index] === null) {
+          if (
+            (selectedPlayer === "X" && placedX < 3) ||
+            (selectedPlayer === "O" && placedO < 3)
+          ) {
+            board[index] = selectedPlayer;
+            cell.textContent = selectedPlayer;
+            if (selectedPlayer === "X") placedX++;
+            else placedO++;
+            checkWinner();
+          } else if (selectedPieceIndex !== null) {
+            if (board[selectedPieceIndex] === selectedPlayer) {
+              board[selectedPieceIndex] = null;
+              board[index] = selectedPlayer;
+              boardElement.children[selectedPieceIndex].textContent = "";
+              cell.textContent = selectedPlayer;
+              boardElement.children[selectedPieceIndex].classList.remove(
+                "selected"
+              );
+              selectedPieceIndex = null;
+              checkWinner();
+            }
+          }
+        } else {
+          if (
+            board[index] === selectedPlayer &&
+            ((selectedPlayer === "X" && placedX === 3) ||
+              (selectedPlayer === "O" && placedO === 3))
+          ) {
+            for (let c of boardElement.children) {
+              c.classList.remove("selected");
+            }
+            selectedPieceIndex = index;
+            cell.classList.add("selected");
+          }
+        }
+      }
+
+      function checkWinner() {
+        const wins = [
+          [0, 1, 2],
+          [3, 4, 5],
+          [6, 7, 8],
+          [0, 3, 6],
+          [1, 4, 7],
+          [2, 5, 8],
+          [0, 4, 8],
+          [2, 4, 6],
+        ];
+
+        for (let combo of wins) {
+          const [a, b, c] = combo;
+          if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+            showWinner(board[a]);
+            gameOver = true;
+            return true;
+          }
+        }
+        return false;
+      }
+
+      function showWinner(player) {
+        winnerMessage.textContent = `🎉 Player ${player} Wins! 🎉`;
+        winnerBanner.classList.remove("hidden");
+        startCountdownAndReset();
+      }
+
+      function startCountdownAndReset() {
+        let count = 5;
+        countdownElement.textContent = `Restarting in ${count}...`;
+
+        const interval = setInterval(() => {
+          count--;
+          countdownElement.textContent = `Restarting in ${count}...`;
+          if (count === 0) {
+            clearInterval(interval);
+            winnerBanner.classList.add("hidden");
+            resetGame();
+          }
+        }, 1000);
+      }
+
+      function resetGame() {
+        for (let i = 0; i < 9; i++) {
+          board[i] = null;
+          const cell = boardElement.children[i];
+          cell.textContent = "";
+          cell.classList.remove("selected");
+        }
+        selectedPlayer = null;
+        placedX = 0;
+        placedO = 0;
+        selectedPieceIndex = null;
+        gameOver = false;
+        statusElement.textContent = `Choose X or O`;
+      }
+
+      // التحكم بالكيبورد
+      document.addEventListener("keydown", (e) => {
+        const key = e.key.toLowerCase();
+        if (key === "x" || key === "o") {
+          setPlayer(key.toUpperCase());
+        } else if (key === "r") {
+          resetGame();
+        }
+      });
+    </script>
+  </body>
+</html>
